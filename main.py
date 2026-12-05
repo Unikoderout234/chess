@@ -1,6 +1,6 @@
 from pathlib import Path
 import pygame
-from pieces import can_move_pawn
+from pieces import can_move_knight, can_move_pawn
 
 pygame.init()
 
@@ -86,6 +86,19 @@ running = True
 selected_square = None
 turn = "white"
 en_passant_target = None
+def can_move_piece(board, start, end, en_passant_target):
+    piece = board[start[0]][start[1]]
+
+    if piece is None:
+        return False
+
+    if piece.endswith("_pawn"):
+        return can_move_pawn(board, start, end, en_passant_target)
+
+    if piece.endswith("_knight"):
+        return can_move_knight(board, start, end)
+
+    return False
 running = True
 
 while running:
@@ -153,31 +166,34 @@ while running:
                         start_row, start_column = selected_square
                         moving_piece = board[start_row][start_column]
 
-                        if moving_piece.endswith("_pawn"):
-                            if can_move_pawn(
-                                board,
-                                selected_square,
-                                (row, column),
-                                en_passant_target
+                        if can_move_piece(
+                            board,
+                            selected_square,
+                            (row, column),
+                            en_passant_target
+                        ):
+                            if (
+                                moving_piece.endswith("_pawn")
+                                and (row, column) == en_passant_target
+                                and board[row][column] is None
+                                and column != start_column
                             ):
-                                if (
-                                    (row, column) == en_passant_target
-                                    and board[row][column] is None
-                                    and column != start_column
-                                ):
-                                    board[start_row][column] = None
+                                board[start_row][column] = None
 
-                                en_passant_target = None
+                            en_passant_target = None
 
-                                if abs(row - start_row) == 2:
-                                    en_passant_target = (
-                                        (row + start_row) // 2,
-                                        column
-                                    )
+                            if (
+                                moving_piece.endswith("_pawn")
+                                and abs(row - start_row) == 2
+                            ):
+                                en_passant_target = (
+                                    (row + start_row) // 2,
+                                    column
+                                )
 
-                                board[row][column] = moving_piece
-                                board[start_row][start_column] = None
-                                turn = "black" if turn == "white" else "white"
+                            board[row][column] = moving_piece
+                            board[start_row][start_column] = None
+                            turn = "black" if turn == "white" else "white"
 
                         selected_square = None
                 else:
@@ -327,35 +343,7 @@ while running:
         start_row, start_column = selected_square
         selected_piece = board[start_row][start_column]
 
-        if selected_piece.endswith("_pawn"):
-            for row in range(8):
-                for column in range(8):
-                    if can_move_pawn(
-                        board,
-                        selected_square,
-                        (row, column),
-                        en_passant_target
-                    ):
-                        center = (
-                            SIDE_MARGIN + column * CELL_SIZE + CELL_SIZE // 2,
-                            PANEL_WIDTH + row * CELL_SIZE + CELL_SIZE // 2
-                        )
-                        is_capture = (
-                            board[row][column] is not None
-                            or (row, column) == en_passant_target
-                        )
-                        if is_capture:
-                            pygame.draw.circle(
-                                screen,
-                                (230, 65, 65),
-                                center,
-                                CELL_SIZE // 2 - 5,
-                                width=4
-                            )
-                        else:
-                            pygame.draw.circle(
-                                screen, (130, 130, 130), center, 7
-                            )   
+        
     if current_screen == "game" and selected_square is not None:
         row, column = selected_square
         highlight_rect = pygame.Rect(
@@ -377,6 +365,43 @@ while running:
                         center=(x + CELL_SIZE // 2, y + CELL_SIZE // 2)
                     )
                     screen.blit(image, rect)
+    if current_screen == "game" and selected_square is not None:
+        for row in range(8):
+            for column in range(8):
+                if can_move_piece(
+                    board,
+                    selected_square,
+                    (row, column),
+                    en_passant_target
+                ):
+                    center = (
+                        SIDE_MARGIN + column * CELL_SIZE + CELL_SIZE // 2,
+                        PANEL_WIDTH + row * CELL_SIZE + CELL_SIZE // 2
+                    )
+                    selected_piece = board[
+                        selected_square[0]
+                    ][selected_square[1]]
+
+                    is_capture = (
+                        board[row][column] is not None
+                        or (
+                            selected_piece.endswith("_pawn")
+                            and (row, column) == en_passant_target
+                        )
+                    )
+
+                    if is_capture:
+                        pygame.draw.circle(
+                            screen,
+                            (230, 65, 65),
+                            center,
+                            CELL_SIZE // 2 - 5,
+                            width=4
+                        )
+                    else:
+                        pygame.draw.circle(
+                            screen, (130, 130, 130), center, 7
+                        )
     pygame.display.flip()
     clock.tick(60)
 

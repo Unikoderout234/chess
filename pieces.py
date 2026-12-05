@@ -13,44 +13,133 @@ class Pawn(Piece):
     def __init__(self, color, row, column):
         super().__init__(color, row, column)
         self.symbol = "P"
+    def can_move(self, board, end, en_passant_target=None):
+        end_row, end_column = end
+        target = board[end_row][end_column]
 
+        direction = -1 if self.color == "white" else 1
+        starting_row = 6 if self.color == "white" else 1
+        enemy_color = "black" if self.color == "white" else "white"
+
+        row_difference = end_row - self.row
+        column_difference = end_column - self.column
+
+        if column_difference == 0 and target is None:
+            if row_difference == direction:
+                return True
+
+            if (
+                self.row == starting_row
+                and row_difference == 2 * direction
+            ):
+                return board[self.row + direction][self.column] is None
+
+        if abs(column_difference) == 1 and row_difference == direction:
+            if target is not None:
+                return (
+                    target.startswith(enemy_color + "_")
+                    and not target.endswith("_king")
+                )
+
+            if end == en_passant_target:
+                return board[self.row][end_column] == f"{enemy_color}_pawn"
+
+        return False
+class Knight(Piece):
+    def can_move(self, board, end):
+        end_row, end_column = end
+        target = board[end_row][end_column]
+
+        row_distance = abs(end_row - self.row)
+        column_distance = abs(end_column - self.column)
+
+        if (row_distance, column_distance) not in ((1, 2), (2, 1)):
+            return False
+
+        if target is not None:
+            if (
+                target.startswith(self.color + "_")
+                or target.endswith("_king")
+            ):
+                return False
+
+        return True
+    
+class Bishop(Piece):
+    def can_move(self, board, end):
+        return can_move_line(
+            board, self.get_position(), end, diagonal=True
+        )
+
+
+class Rook(Piece):
+    def can_move(self, board, end):
+        return can_move_line(board, self.get_position(), end)
+    
 def can_move_pawn(board, start, end, en_passant_target=None):
-    start_row, start_column = start
-    end_row, end_column = end
-    piece = board[start_row][start_column]
+    row, column = start
+    piece = board[row][column]
 
     if piece not in ("white_pawn", "black_pawn"):
         return False
 
     color = piece.split("_")[0]
-    direction = -1 if color == "white" else 1
-    starting_row = 6 if color == "white" else 1
+    pawn = Pawn(color, row, column)
+    return pawn.can_move(board, end, en_passant_target)
+
+def can_move_knight(board, start, end):
+    row, column = start
+    color = board[row][column].split("_")[0]
+    knight = Knight(color, row, column)
+    return knight.can_move(board, end)
+
+def can_move_line(board, start, end, diagonal=False):
+    start_row, start_column = start
+    end_row, end_column = end
+    piece = board[start_row][start_column]
+    target = board[end_row][end_column]
 
     row_difference = end_row - start_row
     column_difference = end_column - start_column
-    target = board[end_row][end_column]
 
-    if column_difference == 0 and target is None:
-        if row_difference == direction:
-            return True
+    if start == end:
+        return False
 
-        if start_row == starting_row and row_difference == 2 * direction:
-            middle_row = start_row + direction
-            return board[middle_row][start_column] is None
+    if diagonal:
+        if abs(row_difference) != abs(column_difference):
+            return False
+    elif row_difference != 0 and column_difference != 0:
+        return False
 
-    if abs(column_difference) == 1 and row_difference == direction:
-        if target is not None:
-            enemy_color = "black" if color == "white" else "white"
-            return (
-                target.startswith(enemy_color + "_")
-                and not target.endswith("_king")
-            )
-    if (
-        end == en_passant_target
-        and target is None
-        and abs(column_difference) == 1
-        and row_difference == direction
-    ):
-        enemy_color = "black" if color == "white" else "white"
-        return board[start_row][end_column] == f"{enemy_color}_pawn"
-    return False
+    if target is not None:
+        color = piece.split("_")[0]
+        if target.startswith(color + "_") or target.endswith("_king"):
+            return False
+
+    row_step = (row_difference > 0) - (row_difference < 0)
+    column_step = (column_difference > 0) - (column_difference < 0)
+
+    row = start_row + row_step
+    column = start_column + column_step
+
+    while (row, column) != end:
+        if board[row][column] is not None:
+            return False
+        row += row_step
+        column += column_step
+
+    return True
+
+
+def can_move_bishop(board, start, end):
+    row, column = start
+    color = board[row][column].split("_")[0]
+    bishop = Bishop(color, row, column)
+    return bishop.can_move(board, end)
+
+
+def can_move_rook(board, start, end):
+    row, column = start
+    color = board[row][column].split("_")[0]
+    rook = Rook(color, row, column)
+    return rook.can_move(board, end)

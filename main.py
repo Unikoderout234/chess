@@ -265,6 +265,11 @@ board_flipped = False
 flip_font = pygame.font.SysFont("arial", 18)
 flip_button = pygame.Rect(0, 0, 130, 32)
 flip_button.midtop = (screen.get_width() // 2, 18)
+restart_button = pygame.Rect(0, 0, 220, 45)
+restart_button.center = (
+    screen.get_width() // 2,
+    screen.get_height() // 2 + 85
+)
 def board_to_screen(row, column):
     if board_flipped:
         row = 7 - row
@@ -291,6 +296,38 @@ while running:
         if event.type == pygame.QUIT:
             running = False
 
+        if current_screen == "game" and game_result is not None:
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if restart_button.collidepoint(event.pos):
+                    board = [[None for _ in range(8)] for _ in range(8)]
+
+                    for column in range(8):
+                        board[0][column] = f"black_{back_row[column]}"
+                        board[1][column] = "black_pawn"
+                        board[6][column] = "white_pawn"
+                        board[7][column] = f"white_{back_row[column]}"
+
+                    turn = "white"
+                    selected_square = None
+                    en_passant_target = None
+                    promotion_square = None
+                    game_result = None
+                    board_flipped = False
+
+                    castling_rights = {
+                        "white": {"kingside": True, "queenside": True},
+                        "black": {"kingside": True, "queenside": True},
+                    }
+
+                    current_screen = "settings"
+                    continue
+
+        if current_screen == "game":
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if flip_button.collidepoint(event.pos):
+                    board_flipped = not board_flipped
+                    selected_square = None
+                    continue
         if current_screen == "game":
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if flip_button.collidepoint(event.pos):
@@ -994,6 +1031,17 @@ while running:
         )
         result_rect = result_image.get_rect(center=result_panel.center)
         screen.blit(result_image, result_rect)
+        pygame.draw.rect(
+            screen, (80, 130, 70), restart_button, border_radius=8
+        )
+
+        restart_text = input_font.render(
+            "Играть снова", True, (255, 255, 255)
+        )
+        restart_rect = restart_text.get_rect(
+            center=restart_button.center
+        )
+        screen.blit(restart_text, restart_rect)
     if current_screen == "game":
         pygame.draw.rect(
             screen, (65, 70, 80), flip_button, border_radius=6

@@ -28,6 +28,10 @@ black_name = ""
 white_input = pygame.Rect(200, 180, 310, 45)
 black_input = pygame.Rect(200, 280, 310, 45)
 active_input = None
+time_options = [1, 3, 5, 10, 15]
+time_index = 2
+time_button = pygame.Rect(200, 380, 310, 45)
+start_button = pygame.Rect(200, 620, 310, 55)
 running = True
 
 while running:
@@ -45,8 +49,15 @@ while running:
                     active_input = "white"
                 elif black_input.collidepoint(event.pos):
                     active_input = "black"
-                else:
+                elif time_button.collidepoint(event.pos):
+                    time_index = (time_index + 1) % len(time_options)
                     active_input = None
+                elif start_button.collidepoint(event.pos):
+                    active_input = None
+                    current_screen = "game"
+                else:
+                    active_input = None   
+                
 
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_BACKSPACE:
@@ -98,6 +109,26 @@ while running:
                 name, True, (255, 255, 255)
             )
             screen.blit(name_image, (rect.x + 10, rect.y + 7))
+        time_caption = input_font.render(
+            "Время каждому игроку", True, (255, 255, 255)
+        )
+        screen.blit(time_caption, (200, 345))
+
+        pygame.draw.rect(
+            screen, (60, 60, 60), time_button, border_radius=6
+        )
+        time_text = input_font.render(
+            f"{time_options[time_index]} мин", True, (255, 255, 255)
+        )
+        screen.blit(time_text, (210, 387))
+        pygame.draw.rect(
+            screen, (80, 130, 70), start_button, border_radius=8
+        )
+        start_text = input_font.render(
+            "Начать партию", True, (255, 255, 255)
+        )
+        start_rect = start_text.get_rect(center=start_button.center)
+        screen.blit(start_text, start_rect)
     if current_screen == "game":
         for row in range(8):
             for column in range(8):
@@ -137,9 +168,10 @@ while running:
             number = font.render(str(8 - row), True, text_color)
             screen.blit(number, (SIDE_MARGIN + 4,
                         row * CELL_SIZE + PANEL_WIDTH + 4))
+        selected_time = f"{time_options[time_index]:02d}:00"
         labels = [
-            ("--:--", 25),
-            ("--:--", WINDOW_SIZE + PANEL_WIDTH + 25),
+            (selected_time, 25),
+            (selected_time, WINDOW_SIZE + PANEL_WIDTH + 25),
         ]
 
         for text, y in labels:
@@ -148,6 +180,16 @@ while running:
                 topright=(SIDE_MARGIN + WINDOW_SIZE - 15, y)
             )
             screen.blit(label, label_rect)
+            player_names = [
+            (black_name.strip() or "Чёрные", 25),
+            (white_name.strip() or "Белые", WINDOW_SIZE + PANEL_WIDTH + 25),
+        ]
+
+        for name, y in player_names:
+            name_image = input_font.render(
+                name, True, (255, 255, 255)
+            )
+            screen.blit(name_image, (SIDE_MARGIN + 15, y))
     pygame.display.flip()
     clock.tick(60)
 

@@ -85,6 +85,7 @@ turn = "white"
 running = True
 selected_square = None
 turn = "white"
+en_passant_target = None
 running = True
 
 while running:
@@ -154,8 +155,26 @@ while running:
 
                         if moving_piece.endswith("_pawn"):
                             if can_move_pawn(
-                                board, selected_square, (row, column)
+                                board,
+                                selected_square,
+                                (row, column),
+                                en_passant_target
                             ):
+                                if (
+                                    (row, column) == en_passant_target
+                                    and board[row][column] is None
+                                    and column != start_column
+                                ):
+                                    board[start_row][column] = None
+
+                                en_passant_target = None
+
+                                if abs(row - start_row) == 2:
+                                    en_passant_target = (
+                                        (row + start_row) // 2,
+                                        column
+                                    )
+
                                 board[row][column] = moving_piece
                                 board[start_row][start_column] = None
                                 turn = "black" if turn == "white" else "white"
@@ -305,6 +324,39 @@ while running:
             )
             screen.blit(name_image, (SIDE_MARGIN + 15, y))
     if current_screen == "game" and selected_square is not None:
+        start_row, start_column = selected_square
+        selected_piece = board[start_row][start_column]
+
+        if selected_piece.endswith("_pawn"):
+            for row in range(8):
+                for column in range(8):
+                    if can_move_pawn(
+                        board,
+                        selected_square,
+                        (row, column),
+                        en_passant_target
+                    ):
+                        center = (
+                            SIDE_MARGIN + column * CELL_SIZE + CELL_SIZE // 2,
+                            PANEL_WIDTH + row * CELL_SIZE + CELL_SIZE // 2
+                        )
+                        is_capture = (
+                            board[row][column] is not None
+                            or (row, column) == en_passant_target
+                        )
+                        if is_capture:
+                            pygame.draw.circle(
+                                screen,
+                                (230, 65, 65),
+                                center,
+                                CELL_SIZE // 2 - 5,
+                                width=4
+                            )
+                        else:
+                            pygame.draw.circle(
+                                screen, (130, 130, 130), center, 7
+                            )   
+    if current_screen == "game" and selected_square is not None:
         row, column = selected_square
         highlight_rect = pygame.Rect(
             SIDE_MARGIN + column * CELL_SIZE,
@@ -312,7 +364,7 @@ while running:
             CELL_SIZE,
             CELL_SIZE
         )
-        pygame.draw.rect(screen, (240, 200, 60), highlight_rect, width=4)
+        pygame.draw.rect(screen, (240, 200, 60), highlight_rect)
     if current_screen == "game":
         for row in range(8):
             for column in range(8):

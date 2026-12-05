@@ -18,7 +18,16 @@ pygame.display.set_caption("Шахматы")
 clock = pygame.time.Clock()
 font = pygame.font.Font(None, 24)
 current_screen = "menu"
+menu_font = pygame.font.SysFont("arial", 40)
+play_button = pygame.Rect(0, 0, 220, 65)
+play_button.center = screen.get_rect().center
+input_font = pygame.font.SysFont("arial", 26)
+white_name = ""
+black_name = ""
 
+white_input = pygame.Rect(200, 180, 310, 45)
+black_input = pygame.Rect(200, 280, 310, 45)
+active_input = None
 running = True
 
 while running:
@@ -26,7 +35,69 @@ while running:
         if event.type == pygame.QUIT:
             running = False
 
-    screen.fill((0, 0, 0))
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if current_screen == "menu":
+                if play_button.collidepoint(event.pos):
+                    current_screen = "settings"
+        if current_screen == "settings":
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if white_input.collidepoint(event.pos):
+                    active_input = "white"
+                elif black_input.collidepoint(event.pos):
+                    active_input = "black"
+                else:
+                    active_input = None
+
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_BACKSPACE:
+                if active_input == "white":
+                    white_name = white_name[:-1]
+                elif active_input == "black":
+                    black_name = black_name[:-1]
+
+        if event.type == pygame.TEXTINPUT:
+            if active_input == "white":
+                new_name = white_name + event.text
+                if input_font.size(new_name)[0] <= white_input.width - 20:
+                    white_name = new_name
+            elif active_input == "black":
+                new_name = black_name + event.text
+                if input_font.size(new_name)[0] <= black_input.width - 20:
+                    black_name = new_name
+    screen.fill((38, 40, 44))
+    if current_screen == "menu":
+        pygame.draw.rect(
+            screen, (80, 130, 70), play_button, border_radius=10
+        )
+        play_text = menu_font.render("Играть", True, (255, 255, 255))
+        text_rect = play_text.get_rect(center=play_button.center)
+        screen.blit(play_text,text_rect)
+    if current_screen == "settings":
+        title = menu_font.render(
+            "Настройки партии", True, (255, 255, 255)
+        )
+        title_rect = title.get_rect(
+            center=(screen.get_width() // 2, 80)
+        )
+        screen.blit(title, title_rect)
+        name_fields = [
+            ("Имя игрока за белых", white_input, white_name),
+            ("Имя игрока за чёрных", black_input, black_name),
+        ]
+
+        for caption, rect, name in name_fields:
+            caption_image = input_font.render(
+                caption, True, (255, 255, 255)
+            )
+            screen.blit(caption_image, (rect.x, rect.y - 35))
+
+            pygame.draw.rect(
+                screen, (60, 60, 60), rect, border_radius=6
+            )
+            name_image = input_font.render(
+                name, True, (255, 255, 255)
+            )
+            screen.blit(name_image, (rect.x + 10, rect.y + 7))
     if current_screen == "game":
         for row in range(8):
             for column in range(8):

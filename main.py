@@ -138,6 +138,29 @@ def is_legal_move(board, start, end, en_passant_target):
     test_board[start_row][start_column] = None
 
     return not is_in_check(test_board, color)
+def get_game_result(board, turn, en_passant_target):
+    for row in range(8):
+        for column in range(8):
+            piece = board[row][column]
+
+            if piece is None or not piece.startswith(turn + "_"):
+                continue
+
+            for end_row in range(8):
+                for end_column in range(8):
+                    if is_legal_move(
+                        board,
+                        (row, column),
+                        (end_row, end_column),
+                        en_passant_target
+                    ):
+                        return None
+
+    if is_in_check(board, turn):
+        winner = "Чёрные" if turn == "white" else "Белые"
+        return f"Мат! {winner} победили"
+
+    return "Пат! Ничья"
 promotion_square = None
 promotion_options = ["queen", "rook", "bishop", "knight"]
 running = True
@@ -150,6 +173,7 @@ for index in range(4):
         screen.get_height() // 2 - CELL_SIZE // 2
     )
     promotion_buttons.append(button)
+game_result = None
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -212,10 +236,17 @@ while running:
                         promotion_square = None
                         selected_square = None
                         turn = "black" if turn == "white" else "white"
+                        game_result = get_game_result(
+                            board, turn, en_passant_target
+                        )
                         break
 
                 continue
-        if current_screen == "game" and promotion_square is None:
+        if (
+            current_screen == "game"
+            and promotion_square is None
+            and game_result is None
+        ):
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 column = (event.pos[0] - SIDE_MARGIN) // CELL_SIZE
                 row = (event.pos[1] - PANEL_WIDTH) // CELL_SIZE
@@ -265,6 +296,9 @@ while running:
                                 promotion_square = (row, column)
                             else:
                                 turn = "black" if turn == "white" else "white"
+                                game_result = get_game_result(
+                                    board, turn, en_passant_target
+                                )
 
                         selected_square = None
                 else:
@@ -499,6 +533,20 @@ while running:
             image = piece_images[f"{color}_{promotion_options[index]}"]
             image_rect = image.get_rect(center=button.center)
             screen.blit(image, image_rect)
+    if current_screen == "game" and game_result is not None:
+        result_panel = pygame.Rect(
+            0, 0, screen.get_width() - 40, 100
+        )
+        result_panel.center = screen.get_rect().center
+
+        pygame.draw.rect(
+            screen, (55, 57, 62), result_panel, border_radius=10
+        )
+        result_image = input_font.render(
+            game_result, True, (255, 255, 255)
+        )
+        result_rect = result_image.get_rect(center=result_panel.center)
+        screen.blit(result_image, result_rect)
     pygame.display.flip()
     clock.tick(60)
 

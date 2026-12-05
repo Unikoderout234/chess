@@ -75,7 +75,35 @@ class Bishop(Piece):
 class Rook(Piece):
     def can_move(self, board, end):
         return can_move_line(board, self.get_position(), end)
-    
+
+class Queen(Piece):
+    def can_move(self, board, end):
+        start = self.get_position()
+        return (
+            can_move_line(board, start, end)
+            or can_move_line(board, start, end, diagonal=True)
+        )
+
+
+class King(Piece):
+    def can_move(self, board, end):
+        end_row, end_column = end
+        target = board[end_row][end_column]
+
+        row_distance = abs(end_row - self.row)
+        column_distance = abs(end_column - self.column)
+
+        if max(row_distance, column_distance) != 1:
+            return False
+
+        if target is not None:
+            if (
+                target.startswith(self.color + "_")
+                or target.endswith("_king")
+            ):
+                return False
+
+        return True
 def can_move_pawn(board, start, end, en_passant_target=None):
     row, column = start
     piece = board[row][column]
@@ -143,3 +171,16 @@ def can_move_rook(board, start, end):
     color = board[row][column].split("_")[0]
     rook = Rook(color, row, column)
     return rook.can_move(board, end)
+
+def can_move_queen(board, start, end):
+    row, column = start
+    color = board[row][column].split("_")[0]
+    queen = Queen(color, row, column)
+    return queen.can_move(board, end)
+
+
+def can_move_king(board, start, end):
+    row, column = start
+    color = board[row][column].split("_")[0]
+    king = King(color, row, column)
+    return king.can_move(board, end)

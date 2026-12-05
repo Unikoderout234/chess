@@ -1,7 +1,13 @@
 from pathlib import Path
 import pygame
-from pieces import can_move_knight, can_move_pawn
-
+from pieces import (
+    can_move_bishop,
+    can_move_king,
+    can_move_knight,
+    can_move_pawn,
+    can_move_queen,
+    can_move_rook,
+)
 pygame.init()
 
 WINDOW_SIZE = 640
@@ -97,7 +103,16 @@ def can_move_piece(board, start, end, en_passant_target):
 
     if piece.endswith("_knight"):
         return can_move_knight(board, start, end)
+    if piece.endswith("_queen"):
+        return can_move_queen(board, start, end)
 
+    if piece.endswith("_king"):
+        return can_move_king(board, start, end)
+    if piece.endswith("_bishop"):
+        return can_move_bishop(board, start, end)
+
+    if piece.endswith("_rook"):
+        return can_move_rook(board, start, end)
     return False
 running = True
 

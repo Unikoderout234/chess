@@ -1,5 +1,6 @@
 from pathlib import Path
 import pygame
+from pieces import can_move_pawn
 
 pygame.init()
 
@@ -52,8 +53,18 @@ for color in ("white", "black"):
     for name in ("pawn", "rook", "knight", "bishop", "queen", "king"):
         image_path = image_folder / f"{color}_{name}.png"
         image = pygame.image.load(str(image_path)).convert_alpha()
+        image = image.subsurface(image.get_bounding_rect(min_alpha=128)).copy()
+        max_size = CELL_SIZE - 18
+        scale = min(
+            max_size / image.get_width(),
+            max_size / image.get_height()
+        )
+        size = (
+            max(1, round(image.get_width() * scale)),
+            max(1, round(image.get_height() * scale))
+        )
         piece_images[f"{color}_{name}"] = pygame.transform.smoothscale(
-            image, (CELL_SIZE, CELL_SIZE)
+            image, size
         )
 
 back_row = [
@@ -69,13 +80,11 @@ for column in range(8):
     board[6][column] = "white_pawn"
     board[7][column] = f"white_{back_row[column]}"
 
+selected_square = None
+turn = "white"
 running = True
-piece_font = pygame.font.SysFont("arial", 56)
-image_path = Path(__file__).parent / "image" / "white_pawn.png"
-pawn_image = pygame.image.load(str(image_path)).convert_alpha()
-pawn_image = pygame.transform.smoothscale(
-    pawn_image, (CELL_SIZE, CELL_SIZE)
-)
+selected_square = None
+turn = "white"
 running = True
 
 while running:
@@ -128,6 +137,32 @@ while running:
                 new_name = black_name + event.text
                 if input_font.size(new_name)[0] <= black_input.width - 20:
                     black_name = new_name
+        if current_screen == "game":
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                column = (event.pos[0] - SIDE_MARGIN) // CELL_SIZE
+                row = (event.pos[1] - PANEL_WIDTH) // CELL_SIZE
+
+                if 0 <= row < 8 and 0 <= column < 8:
+                    piece = board[row][column]
+
+                    if piece is not None and piece.startswith(turn + "_"):
+                        selected_square = (row, column)
+
+                    elif selected_square is not None:
+                        start_row, start_column = selected_square
+                        moving_piece = board[start_row][start_column]
+
+                        if moving_piece.endswith("_pawn"):
+                            if can_move_pawn(
+                                board, selected_square, (row, column)
+                            ):
+                                board[row][column] = moving_piece
+                                board[start_row][start_column] = None
+                                turn = "black" if turn == "white" else "white"
+
+                        selected_square = None
+                else:
+                    selected_square = None
     screen.fill((38, 40, 44))
     if current_screen == "menu":
         pygame.draw.rect(
@@ -269,6 +304,15 @@ while running:
                 name, True, (255, 255, 255)
             )
             screen.blit(name_image, (SIDE_MARGIN + 15, y))
+    if current_screen == "game" and selected_square is not None:
+        row, column = selected_square
+        highlight_rect = pygame.Rect(
+            SIDE_MARGIN + column * CELL_SIZE,
+            PANEL_WIDTH + row * CELL_SIZE,
+            CELL_SIZE,
+            CELL_SIZE
+        )
+        pygame.draw.rect(screen, (240, 200, 60), highlight_rect, width=4)
     if current_screen == "game":
         for row in range(8):
             for column in range(8):
@@ -276,7 +320,11 @@ while running:
                 if piece is not None:
                     x = SIDE_MARGIN + column * CELL_SIZE
                     y = PANEL_WIDTH + row * CELL_SIZE
-                    screen.blit(piece_images[piece], (x, y))
+                    image = piece_images[piece]
+                    rect = image.get_rect(
+                        center=(x + CELL_SIZE // 2, y + CELL_SIZE // 2)
+                    )
+                    screen.blit(image, rect)
     pygame.display.flip()
     clock.tick(60)
 

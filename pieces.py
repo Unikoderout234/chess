@@ -259,3 +259,57 @@ def is_in_check(board, color):
                 )
 
     raise ValueError(f"На доске отсутствует король: {color}")
+
+def can_castle(board, start, end, castling_rights):
+    row, column = start
+    end_row, end_column = end
+    piece = board[row][column]
+
+    if piece not in ("white_king", "black_king"):
+        return False
+
+    color = piece.split("_")[0]
+    home_row = 7 if color == "white" else 0
+    enemy_color = "black" if color == "white" else "white"
+
+    if start != (home_row, 4):
+        return False
+
+    if end_row != home_row or end_column not in (2, 6):
+        return False
+
+    kingside = end_column == 6
+    side = "kingside" if kingside else "queenside"
+    rook_column = 7 if kingside else 0
+
+    if not castling_rights[color][side]:
+        return False
+
+    if board[row][rook_column] != f"{color}_rook":
+        return False
+
+    empty_columns = (5, 6) if kingside else (1, 2, 3)
+
+    if any(board[row][col] is not None for col in empty_columns):
+        return False
+
+    if is_in_check(board, color):
+        return False
+
+    step = 1 if kingside else -1
+
+    for king_column in (4 + step, end_column):
+        test_board = [rank.copy() for rank in board]
+        test_board[row][4] = None
+        test_board[row][king_column] = piece
+
+        if king_column == end_column:
+            test_board[row][rook_column] = None
+            test_board[row][end_column - step] = f"{color}_rook"
+
+        if is_square_attacked(
+            test_board, (row, king_column), enemy_color
+        ):
+            return False
+
+    return True

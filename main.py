@@ -8,6 +8,7 @@ from pieces import (
     can_move_queen,
     can_move_rook,
     is_in_check,
+    can_castle,
 )
 pygame.init()
 
@@ -35,10 +36,10 @@ settings_title_font = pygame.font.SysFont("arial", 32)
 white_name = "White"
 black_name = "Black"
 custom_names = False
-names_checkbox = pygame.Rect(180, 110, 20, 20)
+names_checkbox = pygame.Rect(160, 130, 20, 20)
 
-white_input = pygame.Rect(200, 180, 310, 45)
-black_input = pygame.Rect(200, 280, 310, 45)
+white_input = pygame.Rect(160, 205, 185, 40)
+black_input = pygame.Rect(365, 205, 185, 40)
 active_input = None
 time_options = [1, 3, 5, 10, 15]
 time_index = 2
@@ -119,6 +120,15 @@ def can_move_piece(board, start, end, en_passant_target):
         return can_move_rook(board, start, end)
     return False
 def is_legal_move(board, start, end, en_passant_target):
+    piece = board[start[0]][start[1]]
+
+    if (
+        piece is not None
+        and piece.endswith("_king")
+        and start[0] == end[0]
+        and abs(end[1] - start[1]) == 2
+    ):
+        return can_castle(board, start, end, castling_rights)
     if not can_move_piece(board, start, end, en_passant_target):
         return False
 
@@ -211,6 +221,23 @@ for y in range(screen.get_height()):
         (0, y),
         (screen.get_width() - 1, y)
     )
+custom_time = False
+time_checkbox = pygame.Rect(180, 335, 20, 20)
+
+hours_text = "0"
+minutes_text = "5"
+seconds_text = "0"
+
+hours_input = pygame.Rect(200, 390, 90, 40)
+minutes_input = pygame.Rect(310, 390, 90, 40)
+seconds_input = pygame.Rect(420, 390, 90, 40)
+
+starting_seconds = 5 * 60
+settings_error = ""
+castling_rights = {
+    "white": {"kingside": True, "queenside": True},
+    "black": {"kingside": True, "queenside": True},
+}
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -230,9 +257,15 @@ while running:
                     active_input = "white"
                 elif custom_names and black_input.collidepoint(event.pos):
                     active_input = "black"
-                elif time_button.collidepoint(event.pos):
-                    time_index = (time_index + 1) % len(time_options)
+                elif time_checkbox.collidepoint(event.pos):
+                    custom_time = not custom_time
                     active_input = None
+                elif custom_time and hours_input.collidepoint(event.pos):
+                    active_input = "hours"
+                elif custom_time and minutes_input.collidepoint(event.pos):
+                    active_input = "minutes"
+                elif custom_time and seconds_input.collidepoint(event.pos):
+                    active_input = "seconds"
                 elif increment_button.collidepoint(event.pos):
                     increment_index = (
                         increment_index + 1
@@ -244,7 +277,25 @@ while running:
                     active_input = None
                 elif start_button.collidepoint(event.pos):
                     active_input = None
+                    settings_error = ""
+                    starting_seconds = 5 * 60
 
+                    if custom_time:
+                        values = [hours_text, minutes_text, seconds_text]
+
+                        if not all(
+                            value.isascii() and value.isdecimal()
+                            for value in values
+                        ):
+                            settings_error = "Ошибка: введи целые числа от 0"
+                            continue
+
+                        hours, minutes, seconds = map(int, values)
+                        starting_seconds = hours * 3600 + minutes * 60 + seconds
+
+                        if starting_seconds == 0:
+                            settings_error = "Ошибка: время должно быть больше 0"
+                            continue
                     if custom_names:
                         white_name = white_name.strip() or "white"
                         black_name = black_name.strip() or "black"
@@ -263,7 +314,12 @@ while running:
                     white_name = white_name[:-1]
                 elif active_input == "black":
                     black_name = black_name[:-1]
-
+                elif active_input == "hours":
+                    hours_text = hours_text[:-1]
+                elif active_input == "minutes":
+                    minutes_text = minutes_text[:-1]
+                elif active_input == "seconds":
+                    seconds_text = seconds_text[:-1]
         if event.type == pygame.TEXTINPUT:
             if active_input == "white":
                 new_name = white_name + event.text
@@ -273,6 +329,15 @@ while running:
                 new_name = black_name + event.text
                 if input_font.size(new_name)[0] <= black_input.width - 20:
                     black_name = new_name
+            elif active_input == "hours":
+                if len(hours_text + event.text) <= 4:
+                    hours_text += event.text
+            elif active_input == "minutes":
+                if len(minutes_text + event.text) <= 4:
+                    minutes_text += event.text
+            elif active_input == "seconds":
+                if len(seconds_text + event.text) <= 4:
+                    seconds_text += event.text
         if current_screen == "game" and promotion_square is not None:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 for index, button in enumerate(promotion_buttons):
@@ -335,9 +400,45 @@ while running:
                                     column
                                 )
 
+                            moving_color = moving_piece.split("_")[0]
+                            captured_piece = board[row][column]
+
+                            if (
+                                moving_piece.endswith("_king")
+                                and abs(column - start_column) == 2
+                            ):
+                                rook_column = 7 if column == 6 else 0
+                                rook_destination = 5 if column == 6 else 3
+                                board[row][rook_destination] = (
+                                    board[row][rook_column]
+                                )
+                                board[row][rook_column] = None
+
+                            if moving_piece.endswith("_king"):
+                                castling_rights[moving_color]["kingside"] = False
+                                castling_rights[moving_color]["queenside"] = False
+
+                            for color, home_row in (("white", 7), ("black", 0)):
+                                for rook_column, side in (
+                                    (0, "queenside"),
+                                    (7, "kingside"),
+                                ):
+                                    rook_square = (home_row, rook_column)
+
+                                    if (
+                                        moving_piece == f"{color}_rook"
+                                        and selected_square == rook_square
+                                    ):
+                                        castling_rights[color][side] = False
+
+                                    if (
+                                        captured_piece == f"{color}_rook"
+                                        and (row, column) == rook_square
+                                    ):
+                                        castling_rights[color][side] = False
+
                             board[row][column] = moving_piece
                             board[start_row][start_column] = None
-
                             if (
                                 moving_piece.endswith("_pawn")
                                 and row in (0, 7)
@@ -402,39 +503,81 @@ while running:
         names_caption = input_font.render(
             "Настроить имена игроков", True, (230, 230, 230)
         )
-        screen.blit(names_caption, (names_checkbox.right + 10, 116))
+        names_caption_rect = names_caption.get_rect(
+            midleft=(names_checkbox.right + 10, names_checkbox.centery)
+        )
+        screen.blit(names_caption, names_caption_rect)
         name_fields = [
-            ("Имя игрока за белых", white_input, white_name),
-            ("Имя игрока за чёрных", black_input, black_name),
+            ("Белые", white_input, white_name),
+            ("Чёрные", black_input, black_name),
         ]
 
         for caption, rect, name in name_fields:
-            field_color = (field_color) if custom_names else (45, 47, 51)
-            text_color = (text_color) if custom_names else (120, 123, 130)
-            caption_image = input_font.render(
-                caption, True, (255, 255, 255)
-            )
-            screen.blit(caption_image, (rect.x, rect.y - 35))
+            field_color = (60, 63, 69) if custom_names else (43, 46, 51)
+            text_color = (240, 240, 240) if custom_names else (125, 130, 140)
+
+            caption_image = input_font.render(caption, True, text_color)
+            screen.blit(caption_image, (rect.x, rect.y - 30))
 
             pygame.draw.rect(
-                screen, (60, 60, 60), rect, border_radius=6
+                screen, field_color, rect, border_radius=8
             )
-            name_image = input_font.render(
-                name, True, (255, 255, 255)
-            )
-            screen.blit(name_image, (rect.x + 10, rect.y + 7))
-        time_caption = input_font.render(
-            "Время каждому игроку", True, (255, 255, 255)
-        )
-        screen.blit(time_caption, (200, 345))
 
+            name_image = input_font.render(name, True, text_color)
+            name_rect = name_image.get_rect(
+                midleft=(rect.x + 10, rect.centery)
+            )
+            screen.blit(name_image, name_rect)
         pygame.draw.rect(
-            screen, (60, 60, 60), time_button, border_radius=6
+            screen, (170, 170, 170), time_checkbox, width=2
         )
-        time_text = input_font.render(
-            f"{time_options[time_index]} мин", True, (255, 255, 255)
+
+        if custom_time:
+            pygame.draw.lines(
+                screen,
+                (120, 200, 110),
+                False,
+                [
+                    (time_checkbox.left + 4, time_checkbox.top + 10),
+                    (time_checkbox.left + 8, time_checkbox.top + 15),
+                    (time_checkbox.left + 16, time_checkbox.top + 4),
+                ],
+                width=3
+            )
+
+        time_caption = input_font.render(
+            "Настроить время", True, (230, 230, 230)
         )
-        screen.blit(time_text, (210, 387))
+        caption_rect = time_caption.get_rect(
+            midleft=(time_checkbox.right + 10, time_checkbox.centery)
+        )
+        screen.blit(time_caption, caption_rect)
+
+        time_fields = [
+            ("Часы", hours_input, hours_text),
+            ("Минуты", minutes_input, minutes_text),
+            ("Секунды", seconds_input, seconds_text),
+        ]
+
+        for caption, rect, value in time_fields:
+            text_color = (
+                (240, 240, 240) if custom_time else (125, 130, 140)
+            )
+            field_color = (
+                (60, 63, 69) if custom_time else (43, 46, 51)
+            )
+
+            label = input_font.render(caption, True, text_color)
+            screen.blit(label, (rect.x, rect.y - 28))
+
+            pygame.draw.rect(
+                screen, field_color, rect, border_radius=8
+            )
+            value_image = input_font.render(value, True, text_color)
+            value_rect = value_image.get_rect(
+                midleft=(rect.x + 10, rect.centery)
+            )
+            screen.blit(value_image, value_rect)
         increment_caption = input_font.render(
             "Добавление за ход", True, (255, 255, 255)
         )
@@ -464,6 +607,14 @@ while running:
         pygame.draw.rect(
             screen, (80, 130, 70), start_button, border_radius=8
         )
+        if settings_error:
+            error_image = input_font.render(
+                settings_error, True, (240, 80, 80)
+            )
+            error_rect = error_image.get_rect(
+                midbottom=(start_button.centerx, start_button.top - 12)
+            )
+            screen.blit(error_image, error_rect)
         start_text = input_font.render(
             "Начать партию", True, (255, 255, 255)
         )
@@ -508,7 +659,13 @@ while running:
             number = font.render(str(8 - row), True, text_color)
             screen.blit(number, (SIDE_MARGIN + 4,
                         row * CELL_SIZE + PANEL_WIDTH + 4))
-        selected_time = f"{time_options[time_index]:02d}:00"
+        minutes, seconds = divmod(starting_seconds, 60)
+        hours, minutes = divmod(minutes, 60)
+
+        if hours:
+            selected_time = f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+        else:
+            selected_time = f"{minutes:02d}:{seconds:02d}"
         labels = [
             (selected_time, 25),
             (selected_time, WINDOW_SIZE + PANEL_WIDTH + 25),
@@ -544,6 +701,21 @@ while running:
             CELL_SIZE
         )
         pygame.draw.rect(screen, (240, 200, 60), highlight_rect)
+    if current_screen == "game":
+        for color in ("white", "black"):
+            if is_in_check(board, color):
+                for row in range(8):
+                    for column in range(8):
+                        if board[row][column] == f"{color}_king":
+                            check_rect = pygame.Rect(
+                                SIDE_MARGIN + column * CELL_SIZE,
+                                PANEL_WIDTH + row * CELL_SIZE,
+                                CELL_SIZE,
+                                CELL_SIZE
+                            )
+                            pygame.draw.rect(
+                                screen, (200, 55, 55), check_rect
+                            )
     if current_screen == "game":
         for row in range(8):
             for column in range(8):

@@ -1,6 +1,5 @@
 from pathlib import Path
 import pygame
-from pieces import Pawn
 
 pygame.init()
 
@@ -46,7 +45,31 @@ board_themes = [
 ]
 theme_index = 0
 theme_button = pygame.Rect(200, 570, 310, 45)
-pawn = Pawn("white", 6, 4)
+image_folder = Path(__file__).parent / "image"
+piece_images = {}
+
+for color in ("white", "black"):
+    for name in ("pawn", "rook", "knight", "bishop", "queen", "king"):
+        image_path = image_folder / f"{color}_{name}.png"
+        image = pygame.image.load(str(image_path)).convert_alpha()
+        piece_images[f"{color}_{name}"] = pygame.transform.smoothscale(
+            image, (CELL_SIZE, CELL_SIZE)
+        )
+
+back_row = [
+    "rook", "knight", "bishop", "queen",
+    "king", "bishop", "knight", "rook",
+]
+
+board = [[None for column in range(8)] for row in range(8)]
+
+for column in range(8):
+    board[0][column] = f"black_{back_row[column]}"
+    board[1][column] = "black_pawn"
+    board[6][column] = "white_pawn"
+    board[7][column] = f"white_{back_row[column]}"
+
+running = True
 piece_font = pygame.font.SysFont("arial", 56)
 image_path = Path(__file__).parent / "image" / "white_pawn.png"
 pawn_image = pygame.image.load(str(image_path)).convert_alpha()
@@ -247,14 +270,13 @@ while running:
             )
             screen.blit(name_image, (SIDE_MARGIN + 15, y))
     if current_screen == "game":
-        
-        pawn_rect = pawn_image.get_rect(
-            center=(
-                SIDE_MARGIN + pawn.column * CELL_SIZE + CELL_SIZE // 2,
-                PANEL_WIDTH + pawn.row * CELL_SIZE + CELL_SIZE // 2
-            )
-        )
-        screen.blit(pawn_image, pawn_rect)
+        for row in range(8):
+            for column in range(8):
+                piece = board[row][column]
+                if piece is not None:
+                    x = SIDE_MARGIN + column * CELL_SIZE
+                    y = PANEL_WIDTH + row * CELL_SIZE
+                    screen.blit(piece_images[piece], (x, y))
     pygame.display.flip()
     clock.tick(60)
 

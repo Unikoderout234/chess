@@ -184,3 +184,78 @@ def can_move_king(board, start, end):
     color = board[row][column].split("_")[0]
     king = King(color, row, column)
     return king.can_move(board, end)
+def is_square_attacked(board, square, attacking_color):
+    target_row, target_column = square
+
+    for row in range(8):
+        for column in range(8):
+            piece = board[row][column]
+
+            if piece is None or not piece.startswith(attacking_color + "_"):
+                continue
+
+            name = piece.split("_")[1]
+            row_distance = abs(target_row - row)
+            column_distance = abs(target_column - column)
+
+            if name == "pawn":
+                direction = -1 if attacking_color == "white" else 1
+                if (
+                    target_row - row == direction
+                    and column_distance == 1
+                ):
+                    return True
+
+            elif name == "knight":
+                if (row_distance, column_distance) in ((1, 2), (2, 1)):
+                    return True
+
+            elif name == "king":
+                if max(row_distance, column_distance) == 1:
+                    return True
+
+            else:
+                diagonal = row_distance == column_distance
+                straight = row == target_row or column == target_column
+
+                if name == "bishop":
+                    matches = diagonal
+                elif name == "rook":
+                    matches = straight
+                elif name == "queen":
+                    matches = diagonal or straight
+                else:
+                    continue
+
+                if not matches or (row, column) == square:
+                    continue
+
+                row_step = (target_row > row) - (target_row < row)
+                column_step = (
+                    (target_column > column) - (target_column < column)
+                )
+                check_row = row + row_step
+                check_column = column + column_step
+
+                while (check_row, check_column) != square:
+                    if board[check_row][check_column] is not None:
+                        break
+                    check_row += row_step
+                    check_column += column_step
+                else:
+                    return True
+
+    return False
+
+
+def is_in_check(board, color):
+    enemy_color = "black" if color == "white" else "white"
+
+    for row in range(8):
+        for column in range(8):
+            if board[row][column] == f"{color}_king":
+                return is_square_attacked(
+                    board, (row, column), enemy_color
+                )
+
+    raise ValueError(f"На доске отсутствует король: {color}")

@@ -7,6 +7,7 @@ from pieces import (
     can_move_pawn,
     can_move_queen,
     can_move_rook,
+    is_in_check,
 )
 pygame.init()
 
@@ -114,8 +115,41 @@ def can_move_piece(board, start, end, en_passant_target):
     if piece.endswith("_rook"):
         return can_move_rook(board, start, end)
     return False
-running = True
+def is_legal_move(board, start, end, en_passant_target):
+    if not can_move_piece(board, start, end, en_passant_target):
+        return False
 
+    start_row, start_column = start
+    end_row, end_column = end
+    piece = board[start_row][start_column]
+    color = piece.split("_")[0]
+
+    test_board = [row.copy() for row in board]
+
+    if (
+        piece.endswith("_pawn")
+        and end == en_passant_target
+        and test_board[end_row][end_column] is None
+        and end_column != start_column
+    ):
+        test_board[start_row][end_column] = None
+
+    test_board[end_row][end_column] = piece
+    test_board[start_row][start_column] = None
+
+    return not is_in_check(test_board, color)
+promotion_square = None
+promotion_options = ["queen", "rook", "bishop", "knight"]
+running = True
+promotion_buttons = []
+
+for index in range(4):
+    button = pygame.Rect(0, 0, CELL_SIZE, CELL_SIZE)
+    button.topleft = (
+        screen.get_width() // 2 - CELL_SIZE * 2 + index * CELL_SIZE,
+        screen.get_height() // 2 - CELL_SIZE // 2
+    )
+    promotion_buttons.append(button)
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -166,7 +200,22 @@ while running:
                 new_name = black_name + event.text
                 if input_font.size(new_name)[0] <= black_input.width - 20:
                     black_name = new_name
-        if current_screen == "game":
+        if current_screen == "game" and promotion_square is not None:
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                for index, button in enumerate(promotion_buttons):
+                    if button.collidepoint(event.pos):
+                        row, column = promotion_square
+                        color = board[row][column].split("_")[0]
+                        choice = promotion_options[index]
+                        board[row][column] = f"{color}_{choice}"
+
+                        promotion_square = None
+                        selected_square = None
+                        turn = "black" if turn == "white" else "white"
+                        break
+
+                continue
+        if current_screen == "game" and promotion_square is None:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 column = (event.pos[0] - SIDE_MARGIN) // CELL_SIZE
                 row = (event.pos[1] - PANEL_WIDTH) // CELL_SIZE
@@ -181,7 +230,7 @@ while running:
                         start_row, start_column = selected_square
                         moving_piece = board[start_row][start_column]
 
-                        if can_move_piece(
+                        if is_legal_move(
                             board,
                             selected_square,
                             (row, column),
@@ -208,7 +257,14 @@ while running:
 
                             board[row][column] = moving_piece
                             board[start_row][start_column] = None
-                            turn = "black" if turn == "white" else "white"
+
+                            if (
+                                moving_piece.endswith("_pawn")
+                                and row in (0, 7)
+                            ):
+                                promotion_square = (row, column)
+                            else:
+                                turn = "black" if turn == "white" else "white"
 
                         selected_square = None
                 else:
@@ -383,7 +439,7 @@ while running:
     if current_screen == "game" and selected_square is not None:
         for row in range(8):
             for column in range(8):
-                if can_move_piece(
+                if is_legal_move(
                     board,
                     selected_square,
                     (row, column),
@@ -417,6 +473,32 @@ while running:
                         pygame.draw.circle(
                             screen, (130, 130, 130), center, 7
                         )
+    if current_screen == "game" and promotion_square is not None:
+        overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 170))
+        screen.blit(overlay, (0, 0))
+
+        caption = input_font.render(
+            "Выбери фигуру", True, (255, 255, 255)
+        )
+        caption_rect = caption.get_rect(
+            center=(
+                screen.get_width() // 2,
+                promotion_buttons[0].top - 30
+            )
+        )
+        screen.blit(caption, caption_rect)
+
+        row, column = promotion_square
+        color = board[row][column].split("_")[0]
+
+        for index, button in enumerate(promotion_buttons):
+            pygame.draw.rect(
+                screen, (90, 90, 90), button, border_radius=6
+            )
+            image = piece_images[f"{color}_{promotion_options[index]}"]
+            image_rect = image.get_rect(center=button.center)
+            screen.blit(image, image_rect)
     pygame.display.flip()
     clock.tick(60)
 

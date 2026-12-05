@@ -1,4 +1,6 @@
+from pathlib import Path
 import pygame
+from pieces import Pawn
 
 pygame.init()
 
@@ -44,6 +46,13 @@ board_themes = [
 ]
 theme_index = 0
 theme_button = pygame.Rect(200, 570, 310, 45)
+pawn = Pawn("white", 6, 4)
+piece_font = pygame.font.SysFont("arial", 56)
+image_path = Path(__file__).parent / "image" / "white_pawn.png"
+pawn_image = pygame.image.load(str(image_path)).convert_alpha()
+pawn_image = pygame.transform.smoothscale(
+    pawn_image, (CELL_SIZE, CELL_SIZE)
+)
 running = True
 
 while running:
@@ -237,6 +246,15 @@ while running:
                 name, True, (255, 255, 255)
             )
             screen.blit(name_image, (SIDE_MARGIN + 15, y))
+    if current_screen == "game":
+        
+        pawn_rect = pawn_image.get_rect(
+            center=(
+                SIDE_MARGIN + pawn.column * CELL_SIZE + CELL_SIZE // 2,
+                PANEL_WIDTH + pawn.row * CELL_SIZE + CELL_SIZE // 2
+            )
+        )
+        screen.blit(pawn_image, pawn_rect)
     pygame.display.flip()
     clock.tick(60)
 

@@ -1,5 +1,6 @@
 from pathlib import Path
 import pygame
+from math import ceil
 from pieces import (
     can_move_bishop,
     can_move_king,
@@ -223,7 +224,7 @@ for y in range(screen.get_height()):
         (screen.get_width() - 1, y)
     )
 custom_time = False
-time_checkbox = pygame.Rect(180, 295, 20, 20)
+time_checkbox = pygame.Rect(180, 280, 20, 20)
 
 hours_input = pygame.Rect(200, 350, 90, 40)
 minutes_input = pygame.Rect(310, 350, 90, 40)
@@ -245,10 +246,57 @@ custom_increment = False
 increment_checkbox = pygame.Rect(170, 425, 20, 20)
 custom_theme = False
 theme_checkbox = pygame.Rect(170, 535, 20, 20)
+theme_buttons = [
+    pygame.Rect(160 + index * 80, 575, 70, 50)
+    for index in range(5)
+]
+remaining_time = {"white": 0.0, "black": 0.0}
+last_tick = pygame.time.get_ticks()
+def format_time(seconds):
+    total = max(0, ceil(seconds))
+    minutes, seconds = divmod(total, 60)
+    hours, minutes = divmod(minutes, 60)
+
+    if hours:
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+    return f"{minutes:02d}:{seconds:02d}"
+board_flipped = False
+flip_font = pygame.font.SysFont("arial", 18)
+flip_button = pygame.Rect(0, 0, 130, 32)
+flip_button.midtop = (screen.get_width() // 2, 18)
+def board_to_screen(row, column):
+    if board_flipped:
+        row = 7 - row
+        column = 7 - column
+
+    return (
+        SIDE_MARGIN + column * CELL_SIZE,
+        PANEL_WIDTH + row * CELL_SIZE
+    )
 while running:
+    now = pygame.time.get_ticks()
+    elapsed = (now - last_tick) / 1000
+    last_tick = now
+
+    if current_screen == "game" and game_result is None:
+        remaining_time[turn] = max(0, remaining_time[turn] - elapsed)
+
+        if remaining_time[turn] == 0:
+            winner = "Чёрные" if turn == "white" else "Белые"
+            game_result = f"Время вышло! {winner} победили"
+            selected_square = None
+            promotion_square = None
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+
+        if current_screen == "game":
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if flip_button.collidepoint(event.pos):
+                    board_flipped = not board_flipped
+                    selected_square = None
+                    continue
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if current_screen == "menu":
@@ -283,9 +331,24 @@ while running:
                     active_input = "increment_minutes"
                 elif custom_increment and increment_button.collidepoint(event.pos):
                     active_input = "increment"
-                elif theme_button.collidepoint(event.pos):
-                    theme_index = (theme_index + 1) % len(board_themes)
-                    _, LIGHT_COLOR, DARK_COLOR = board_themes[theme_index]
+                elif theme_checkbox.collidepoint(event.pos):
+                    custom_theme = not custom_theme
+                    active_input = None
+
+                    if not custom_theme:
+                        theme_index = 0
+                        _, LIGHT_COLOR, DARK_COLOR = board_themes[0]
+
+                elif custom_theme and any(
+                    button.collidepoint(event.pos)
+                    for button in theme_buttons
+                ):
+                    for index, button in enumerate(theme_buttons):
+                        if button.collidepoint(event.pos):
+                            theme_index = index
+                            _, LIGHT_COLOR, DARK_COLOR = board_themes[index]
+                            break
+
                     active_input = None
                 elif start_button.collidepoint(event.pos):
                     active_input = None
@@ -333,7 +396,11 @@ while running:
                     else:
                         white_name = "white"
                         black_name = "black"
-
+                    remaining_time = {
+                        "white": float(starting_seconds),
+                        "black": float(starting_seconds),
+                    }
+                    last_tick = pygame.time.get_ticks()
                     current_screen = "game"
                 else:
                     active_input = None   
@@ -405,6 +472,9 @@ while running:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 column = (event.pos[0] - SIDE_MARGIN) // CELL_SIZE
                 row = (event.pos[1] - PANEL_WIDTH) // CELL_SIZE
+                if board_flipped:
+                    row = 7 - row
+                    column = 7 - column
 
                 if 0 <= row < 8 and 0 <= column < 8:
                     piece = board[row][column]
@@ -672,12 +742,65 @@ while running:
             screen.blit(value_image, value_rect)
 
         pygame.draw.rect(
-            screen, (60, 60, 60), theme_button, border_radius=6
+            screen, (170, 170, 170), theme_checkbox, width=2
         )
+
+        if custom_theme:
+            pygame.draw.lines(
+                screen, (120, 200, 110), False,
+                [
+                    (theme_checkbox.left + 4, theme_checkbox.top + 10),
+                    (theme_checkbox.left + 8, theme_checkbox.top + 15),
+                    (theme_checkbox.left + 16, theme_checkbox.top + 4),
+                ],
+                width=3
+            )
+
+        theme_caption = input_font.render(
+            "Настроить цвет доски", True, (230, 230, 230)
+        )
+        caption_rect = theme_caption.get_rect(
+            midleft=(theme_checkbox.right + 10, theme_checkbox.centery)
+        )
+        screen.blit(theme_caption, caption_rect)
+
+        for index, button in enumerate(theme_buttons):
+            _, light, dark = board_themes[index]
+
+            for sample_row in range(2):
+                for sample_column in range(2):
+                    color = (
+                        light if (sample_row + sample_column) % 2 == 0
+                        else dark
+                    )
+                    sample_rect = pygame.Rect(
+                        button.x + sample_column * (button.width // 2),
+                        button.y + sample_row * (button.height // 2),
+                        button.width // 2,
+                        button.height // 2
+                    )
+                    pygame.draw.rect(screen, color, sample_rect)
+
+            if not custom_theme:
+                shade = pygame.Surface(button.size, pygame.SRCALPHA)
+                shade.fill((38, 40, 44, 160))
+                screen.blit(shade, button.topleft)
+
+            if index == theme_index:
+                pygame.draw.rect(
+                    screen, (120, 200, 110), button, width=3
+                )
+
+        theme_name = board_themes[theme_index][0]
+
+        if theme_index == 0:
+            theme_name += " (по умолчанию)"
+
         theme_text = input_font.render(
-            board_themes[theme_index][0], True, (255, 255, 255)
+            theme_name, True,
+            (240, 240, 240) if custom_theme else (125, 130, 140)
         )
-        screen.blit(theme_text, (210, 577))
+        screen.blit(theme_text, (160, 635))
         pygame.draw.rect(
             screen, (80, 130, 70), start_button, border_radius=8
         )
@@ -714,7 +837,8 @@ while running:
             else:
                 text_color = LIGHT_COLOR
 
-            letter = font.render("abcdefgh"[column], True, text_color)
+            letters = "hgfedcba" if board_flipped else "abcdefgh"
+            letter = font.render(letters[column], True, text_color)
             letter_rect = letter.get_rect(
                 bottomright=(
                     (column + 1) * CELL_SIZE + SIDE_MARGIN - 4,
@@ -730,19 +854,16 @@ while running:
             else:
                 text_color = LIGHT_COLOR
 
-            number = font.render(str(8 - row), True, text_color)
+            rank = row + 1 if board_flipped else 8 - row
+            number = font.render(str(rank), True, text_color)
             screen.blit(number, (SIDE_MARGIN + 4,
                         row * CELL_SIZE + PANEL_WIDTH + 4))
-        minutes, seconds = divmod(starting_seconds, 60)
-        hours, minutes = divmod(minutes, 60)
-
-        if hours:
-            selected_time = f"{hours:02d}:{minutes:02d}:{seconds:02d}"
-        else:
-            selected_time = f"{minutes:02d}:{seconds:02d}"
         labels = [
-            (selected_time, 25),
-            (selected_time, WINDOW_SIZE + PANEL_WIDTH + 25),
+            (format_time(remaining_time["black"]), 25),
+            (
+                format_time(remaining_time["white"]),
+                WINDOW_SIZE + PANEL_WIDTH + 25
+            ),
         ]
 
         for text, y in labels:
@@ -768,12 +889,8 @@ while running:
         
     if current_screen == "game" and selected_square is not None:
         row, column = selected_square
-        highlight_rect = pygame.Rect(
-            SIDE_MARGIN + column * CELL_SIZE,
-            PANEL_WIDTH + row * CELL_SIZE,
-            CELL_SIZE,
-            CELL_SIZE
-        )
+        x, y = board_to_screen(row, column)
+        highlight_rect = pygame.Rect(x, y, CELL_SIZE, CELL_SIZE)
         pygame.draw.rect(screen, (240, 200, 60), highlight_rect)
     if current_screen == "game":
         for color in ("white", "black"):
@@ -781,11 +898,9 @@ while running:
                 for row in range(8):
                     for column in range(8):
                         if board[row][column] == f"{color}_king":
+                            x, y = board_to_screen(row, column)
                             check_rect = pygame.Rect(
-                                SIDE_MARGIN + column * CELL_SIZE,
-                                PANEL_WIDTH + row * CELL_SIZE,
-                                CELL_SIZE,
-                                CELL_SIZE
+                                x, y, CELL_SIZE, CELL_SIZE
                             )
                             pygame.draw.rect(
                                 screen, (200, 55, 55), check_rect
@@ -795,8 +910,7 @@ while running:
             for column in range(8):
                 piece = board[row][column]
                 if piece is not None:
-                    x = SIDE_MARGIN + column * CELL_SIZE
-                    y = PANEL_WIDTH + row * CELL_SIZE
+                    x, y = board_to_screen(row, column)
                     image = piece_images[piece]
                     rect = image.get_rect(
                         center=(x + CELL_SIZE // 2, y + CELL_SIZE // 2)
@@ -811,9 +925,10 @@ while running:
                     (row, column),
                     en_passant_target
                 ):
+                    x, y = board_to_screen(row, column)
                     center = (
-                        SIDE_MARGIN + column * CELL_SIZE + CELL_SIZE // 2,
-                        PANEL_WIDTH + row * CELL_SIZE + CELL_SIZE // 2
+                        x + CELL_SIZE // 2,
+                        y + CELL_SIZE // 2
                     )
                     selected_piece = board[
                         selected_square[0]
@@ -879,6 +994,15 @@ while running:
         )
         result_rect = result_image.get_rect(center=result_panel.center)
         screen.blit(result_image, result_rect)
+    if current_screen == "game":
+        pygame.draw.rect(
+            screen, (65, 70, 80), flip_button, border_radius=6
+        )
+        flip_text = flip_font.render(
+            "Перевернуть", True, (240, 240, 240)
+        )
+        flip_rect = flip_text.get_rect(center=flip_button.center)
+        screen.blit(flip_text, flip_rect)
     pygame.display.flip()
     clock.tick(60)
 

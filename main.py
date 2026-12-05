@@ -31,7 +31,19 @@ active_input = None
 time_options = [1, 3, 5, 10, 15]
 time_index = 2
 time_button = pygame.Rect(200, 380, 310, 45)
-start_button = pygame.Rect(200, 620, 310, 55)
+start_button = pygame.Rect(200, 680, 310, 55)
+increment_options = [0, 1, 2, 3, 5, 10]
+increment_index = 0
+increment_button = pygame.Rect(200, 480, 310, 45)
+board_themes = [
+    ("Классика", (240, 210, 180), (180, 130, 100)),
+    ("Зелёная", (238, 238, 210), (118, 150, 86)),
+    ("Синяя", (222, 227, 230), (100, 135, 165)),
+    ("Серая", (225, 225, 225), (125, 125, 125)),
+    ("Фиолетовая", (235, 220, 240), (145, 110, 165)),
+]
+theme_index = 0
+theme_button = pygame.Rect(200, 570, 310, 45)
 running = True
 
 while running:
@@ -51,6 +63,15 @@ while running:
                     active_input = "black"
                 elif time_button.collidepoint(event.pos):
                     time_index = (time_index + 1) % len(time_options)
+                    active_input = None
+                elif increment_button.collidepoint(event.pos):
+                    increment_index = (
+                        increment_index + 1
+                    ) % len(increment_options)
+                    active_input = None
+                elif theme_button.collidepoint(event.pos):
+                    theme_index = (theme_index + 1) % len(board_themes)
+                    _, LIGHT_COLOR, DARK_COLOR = board_themes[theme_index]
                     active_input = None
                 elif start_button.collidepoint(event.pos):
                     active_input = None
@@ -121,6 +142,32 @@ while running:
             f"{time_options[time_index]} мин", True, (255, 255, 255)
         )
         screen.blit(time_text, (210, 387))
+        increment_caption = input_font.render(
+            "Добавление за ход", True, (255, 255, 255)
+        )
+        screen.blit(increment_caption, (200, 445))
+
+        pygame.draw.rect(
+            screen, (60, 60, 60), increment_button, border_radius=6
+        )
+        increment_text = input_font.render(
+            f"+{increment_options[increment_index]} сек",
+            True,
+            (255, 255, 255)
+        )
+        screen.blit(increment_text, (210, 487))
+        theme_caption = input_font.render(
+            "Цвет доски", True, (255, 255, 255)
+        )
+        screen.blit(theme_caption, (200, 535))
+
+        pygame.draw.rect(
+            screen, (60, 60, 60), theme_button, border_radius=6
+        )
+        theme_text = input_font.render(
+            board_themes[theme_index][0], True, (255, 255, 255)
+        )
+        screen.blit(theme_text, (210, 577))
         pygame.draw.rect(
             screen, (80, 130, 70), start_button, border_radius=8
         )

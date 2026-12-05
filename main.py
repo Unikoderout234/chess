@@ -30,9 +30,12 @@ current_screen = "menu"
 menu_font = pygame.font.SysFont("arial", 40)
 play_button = pygame.Rect(0, 0, 220, 65)
 play_button.center = screen.get_rect().center
-input_font = pygame.font.SysFont("arial", 26)
-white_name = ""
-black_name = ""
+input_font = pygame.font.SysFont("arial", 22)
+settings_title_font = pygame.font.SysFont("arial", 32)
+white_name = "White"
+black_name = "Black"
+custom_names = False
+names_checkbox = pygame.Rect(180, 110, 20, 20)
 
 white_input = pygame.Rect(200, 180, 310, 45)
 black_input = pygame.Rect(200, 280, 310, 45)
@@ -174,6 +177,40 @@ for index in range(4):
     )
     promotion_buttons.append(button)
 game_result = None
+menu_images = {}
+
+for color in ("white", "black"):
+    for name in ("king", "queen"):
+        image_path = image_folder / f"{color}_{name}.png"
+        image = pygame.image.load(str(image_path)).convert_alpha()
+        image = image.subsurface(
+            image.get_bounding_rect(min_alpha=128)
+        ).copy()
+
+        scale = min(85 / image.get_width(), 150 / image.get_height())
+        size = (
+            max(1, round(image.get_width() * scale)),
+            max(1, round(image.get_height() * scale))
+        )
+        menu_images[f"{color}_{name}"] = pygame.transform.smoothscale(
+            image, size
+        )
+menu_background = pygame.Surface(screen.get_size())
+top_color = (65, 75, 90)
+bottom_color = (38, 45, 56)
+
+for y in range(screen.get_height()):
+    ratio = y / (screen.get_height() - 1)
+    color = tuple(
+        round(top + (bottom - top) * ratio)
+        for top, bottom in zip(top_color, bottom_color)
+    )
+    pygame.draw.line(
+        menu_background,
+        color,
+        (0, y),
+        (screen.get_width() - 1, y)
+    )
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -181,13 +218,17 @@ while running:
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if current_screen == "menu":
+
                 if play_button.collidepoint(event.pos):
                     current_screen = "settings"
         if current_screen == "settings":
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if white_input.collidepoint(event.pos):
+                if names_checkbox.collidepoint(event.pos):
+                    custom_names = not custom_names
+                    active_input = None
+                elif custom_names and white_input.collidepoint(event.pos):
                     active_input = "white"
-                elif black_input.collidepoint(event.pos):
+                elif custom_names and black_input.collidepoint(event.pos):
                     active_input = "black"
                 elif time_button.collidepoint(event.pos):
                     time_index = (time_index + 1) % len(time_options)
@@ -203,6 +244,14 @@ while running:
                     active_input = None
                 elif start_button.collidepoint(event.pos):
                     active_input = None
+
+                    if custom_names:
+                        white_name = white_name.strip() or "white"
+                        black_name = black_name.strip() or "black"
+                    else:
+                        white_name = "white"
+                        black_name = "black"
+
                     current_screen = "game"
                 else:
                     active_input = None   
@@ -305,6 +354,20 @@ while running:
                     selected_square = None
     screen.fill((38, 40, 44))
     if current_screen == "menu":
+        screen.blit(menu_background, (0, 0))
+        decorations = [
+            ("white_king", 65),
+            ("white_queen", 160),
+            ("black_queen", screen.get_width() - 160),
+            ("black_king", screen.get_width() - 65),
+        ]
+
+        for name, x in decorations:
+            image = menu_images[name]
+            rect = image.get_rect(
+                midbottom=(x, play_button.centery + 75)
+            )
+            screen.blit(image, rect)
         pygame.draw.rect(
             screen, (80, 130, 70), play_button, border_radius=10
         )
@@ -312,19 +375,42 @@ while running:
         text_rect = play_text.get_rect(center=play_button.center)
         screen.blit(play_text,text_rect)
     if current_screen == "settings":
-        title = menu_font.render(
+        title = settings_title_font.render(
             "Настройки партии", True, (255, 255, 255)
         )
         title_rect = title.get_rect(
             center=(screen.get_width() // 2, 80)
         )
         screen.blit(title, title_rect)
+        pygame.draw.rect(
+            screen, (170, 170, 170), names_checkbox, width=2
+        )
+
+        if custom_names:
+            pygame.draw.lines(
+                screen,
+                (120, 200, 110),
+                False,
+                [
+                    (names_checkbox.left + 5, names_checkbox.top + 12),
+                    (names_checkbox.left + 10, names_checkbox.top + 18),
+                    (names_checkbox.left + 20, names_checkbox.top + 5),
+                ],
+                width=3
+            )
+
+        names_caption = input_font.render(
+            "Настроить имена игроков", True, (230, 230, 230)
+        )
+        screen.blit(names_caption, (names_checkbox.right + 10, 116))
         name_fields = [
             ("Имя игрока за белых", white_input, white_name),
             ("Имя игрока за чёрных", black_input, black_name),
         ]
 
         for caption, rect, name in name_fields:
+            field_color = (field_color) if custom_names else (45, 47, 51)
+            text_color = (text_color) if custom_names else (120, 123, 130)
             caption_image = input_font.render(
                 caption, True, (255, 255, 255)
             )

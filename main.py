@@ -47,7 +47,8 @@ time_button = pygame.Rect(200, 380, 310, 45)
 start_button = pygame.Rect(200, 680, 310, 55)
 increment_options = [0, 1, 2, 3, 5, 10]
 increment_index = 0
-increment_button = pygame.Rect(200, 480, 310, 45)
+increment_minutes_input = pygame.Rect(200, 480, 145, 45)
+increment_button = pygame.Rect(365, 480, 145, 45)
 board_themes = [
     ("Классика", (240, 210, 180), (180, 130, 100)),
     ("Зелёная", (238, 238, 210), (118, 150, 86)),
@@ -222,15 +223,14 @@ for y in range(screen.get_height()):
         (screen.get_width() - 1, y)
     )
 custom_time = False
-time_checkbox = pygame.Rect(180, 335, 20, 20)
+time_checkbox = pygame.Rect(180, 295, 20, 20)
 
+hours_input = pygame.Rect(200, 350, 90, 40)
+minutes_input = pygame.Rect(310, 350, 90, 40)
+seconds_input = pygame.Rect(420, 350, 90, 40)
 hours_text = "0"
 minutes_text = "5"
 seconds_text = "0"
-
-hours_input = pygame.Rect(200, 390, 90, 40)
-minutes_input = pygame.Rect(310, 390, 90, 40)
-seconds_input = pygame.Rect(420, 390, 90, 40)
 
 starting_seconds = 5 * 60
 settings_error = ""
@@ -238,6 +238,13 @@ castling_rights = {
     "white": {"kingside": True, "queenside": True},
     "black": {"kingside": True, "queenside": True},
 }
+increment_text_value = "0"
+increment_minutes_text = "0"
+increment_seconds = 0
+custom_increment = False
+increment_checkbox = pygame.Rect(170, 425, 20, 20)
+custom_theme = False
+theme_checkbox = pygame.Rect(170, 535, 20, 20)
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -266,11 +273,16 @@ while running:
                     active_input = "minutes"
                 elif custom_time and seconds_input.collidepoint(event.pos):
                     active_input = "seconds"
-                elif increment_button.collidepoint(event.pos):
-                    increment_index = (
-                        increment_index + 1
-                    ) % len(increment_options)
+                elif increment_checkbox.collidepoint(event.pos):
+                    custom_increment = not custom_increment
                     active_input = None
+                elif (
+                    custom_increment
+                    and increment_minutes_input.collidepoint(event.pos)
+                ):
+                    active_input = "increment_minutes"
+                elif custom_increment and increment_button.collidepoint(event.pos):
+                    active_input = "increment"
                 elif theme_button.collidepoint(event.pos):
                     theme_index = (theme_index + 1) % len(board_themes)
                     _, LIGHT_COLOR, DARK_COLOR = board_themes[theme_index]
@@ -278,6 +290,25 @@ while running:
                 elif start_button.collidepoint(event.pos):
                     active_input = None
                     settings_error = ""
+                    increment_seconds = 0
+
+                    if custom_increment:
+                        values = [
+                            increment_minutes_text,
+                            increment_text_value,
+                        ]
+
+                        if not all(
+                            value.isascii() and value.isdecimal()
+                            for value in values
+                        ):
+                            settings_error = (
+                                "Ошибка: добавление — целые числа от 0"
+                            )
+                            continue
+
+                        minutes, seconds = map(int, values)
+                        increment_seconds = minutes * 60 + seconds
                     starting_seconds = 5 * 60
 
                     if custom_time:
@@ -320,6 +351,10 @@ while running:
                     minutes_text = minutes_text[:-1]
                 elif active_input == "seconds":
                     seconds_text = seconds_text[:-1]
+                elif active_input == "increment":
+                    increment_text_value = increment_text_value[:-1]
+                elif active_input == "increment_minutes":
+                    increment_minutes_text = increment_minutes_text[:-1]
         if event.type == pygame.TEXTINPUT:
             if active_input == "white":
                 new_name = white_name + event.text
@@ -338,6 +373,12 @@ while running:
             elif active_input == "seconds":
                 if len(seconds_text + event.text) <= 4:
                     seconds_text += event.text
+            elif active_input == "increment":
+                if len(increment_text_value + event.text) <= 4:
+                    increment_text_value += event.text
+            elif active_input == "increment_minutes":
+                if len(increment_minutes_text + event.text) <= 4:
+                    increment_minutes_text += event.text
         if current_screen == "game" and promotion_square is not None:
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 for index, button in enumerate(promotion_buttons):
@@ -578,24 +619,57 @@ while running:
                 midleft=(rect.x + 10, rect.centery)
             )
             screen.blit(value_image, value_rect)
-        increment_caption = input_font.render(
-            "Добавление за ход", True, (255, 255, 255)
-        )
-        screen.blit(increment_caption, (200, 445))
-
         pygame.draw.rect(
-            screen, (60, 60, 60), increment_button, border_radius=6
+            screen, (170, 170, 170), increment_checkbox, width=2
         )
-        increment_text = input_font.render(
-            f"+{increment_options[increment_index]} сек",
-            True,
-            (255, 255, 255)
+
+        if custom_increment:
+            pygame.draw.lines(
+                screen, (120, 200, 110), False,
+                [
+                    (increment_checkbox.left + 4, increment_checkbox.top + 10),
+                    (increment_checkbox.left + 8, increment_checkbox.top + 15),
+                    (increment_checkbox.left + 16, increment_checkbox.top + 4),
+                ],
+                width=3
+            )
+
+        increment_caption = input_font.render(
+            "Добавление за каждый ход", True, (230, 230, 230)
         )
-        screen.blit(increment_text, (210, 487))
-        theme_caption = input_font.render(
-            "Цвет доски", True, (255, 255, 255)
+        caption_rect = increment_caption.get_rect(
+            midleft=(
+                increment_checkbox.right + 10,
+                increment_checkbox.centery
+            )
         )
-        screen.blit(theme_caption, (200, 535))
+        screen.blit(increment_caption, caption_rect)
+
+        increment_fields = [
+            ("Минуты", increment_minutes_input, increment_minutes_text),
+            ("Секунды", increment_button, increment_text_value),
+        ]
+
+        for caption, rect, value in increment_fields:
+            text_color = (
+                (240, 240, 240) if custom_increment else (125, 130, 140)
+            )
+            field_color = (
+                (60, 63, 69) if custom_increment else (43, 46, 51)
+            )
+
+            label = input_font.render(caption, True, text_color)
+            screen.blit(label, (rect.x, rect.y - 27))
+
+            pygame.draw.rect(
+                screen, field_color, rect, border_radius=8
+            )
+
+            value_image = input_font.render(value, True, text_color)
+            value_rect = value_image.get_rect(
+                midleft=(rect.x + 10, rect.centery)
+            )
+            screen.blit(value_image, value_rect)
 
         pygame.draw.rect(
             screen, (60, 60, 60), theme_button, border_radius=6

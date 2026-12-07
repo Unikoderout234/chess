@@ -6,13 +6,14 @@ class Piece:
         self.has_moved = False
 
     def get_position(self):
-        return self.row,self.column
+        return self.row, self.column
 
-    
+
 class Pawn(Piece):
     def __init__(self, color, row, column):
         super().__init__(color, row, column)
         self.symbol = "P"
+
     def can_move(self, board, end, en_passant_target=None):
         end_row, end_column = end
         target = board[end_row][end_column]
@@ -45,6 +46,8 @@ class Pawn(Piece):
                 return board[self.row][end_column] == f"{enemy_color}_pawn"
 
         return False
+
+
 class Knight(Piece):
     def can_move(self, board, end):
         end_row, end_column = end
@@ -64,7 +67,8 @@ class Knight(Piece):
                 return False
 
         return True
-    
+
+
 class Bishop(Piece):
     def can_move(self, board, end):
         return can_move_line(
@@ -75,6 +79,7 @@ class Bishop(Piece):
 class Rook(Piece):
     def can_move(self, board, end):
         return can_move_line(board, self.get_position(), end)
+
 
 class Queen(Piece):
     def can_move(self, board, end):
@@ -104,6 +109,8 @@ class King(Piece):
                 return False
 
         return True
+
+
 def can_move_pawn(board, start, end, en_passant_target=None):
     row, column = start
     piece = board[row][column]
@@ -115,11 +122,13 @@ def can_move_pawn(board, start, end, en_passant_target=None):
     pawn = Pawn(color, row, column)
     return pawn.can_move(board, end, en_passant_target)
 
+
 def can_move_knight(board, start, end):
     row, column = start
     color = board[row][column].split("_")[0]
     knight = Knight(color, row, column)
     return knight.can_move(board, end)
+
 
 def can_move_line(board, start, end, diagonal=False):
     start_row, start_column = start
@@ -172,6 +181,7 @@ def can_move_rook(board, start, end):
     rook = Rook(color, row, column)
     return rook.can_move(board, end)
 
+
 def can_move_queen(board, start, end):
     row, column = start
     color = board[row][column].split("_")[0]
@@ -184,6 +194,8 @@ def can_move_king(board, start, end):
     color = board[row][column].split("_")[0]
     king = King(color, row, column)
     return king.can_move(board, end)
+
+
 def is_square_attacked(board, square, attacking_color):
     target_row, target_column = square
 
@@ -259,6 +271,7 @@ def is_in_check(board, color):
                 )
 
     raise ValueError(f"На доске отсутствует король: {color}")
+
 
 def can_castle(board, start, end, castling_rights):
     row, column = start

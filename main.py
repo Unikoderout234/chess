@@ -99,6 +99,8 @@ running = True
 selected_square = None
 turn = "white"
 en_passant_target = None
+
+
 def can_move_piece(board, start, end, en_passant_target):
     piece = board[start[0]][start[1]]
 
@@ -121,6 +123,8 @@ def can_move_piece(board, start, end, en_passant_target):
     if piece.endswith("_rook"):
         return can_move_rook(board, start, end)
     return False
+
+
 def is_legal_move(board, start, end, en_passant_target):
     piece = board[start[0]][start[1]]
 
@@ -153,6 +157,8 @@ def is_legal_move(board, start, end, en_passant_target):
     test_board[start_row][start_column] = None
 
     return not is_in_check(test_board, color)
+
+
 def get_game_result(board, turn, en_passant_target):
     for row in range(8):
         for column in range(8):
@@ -176,6 +182,8 @@ def get_game_result(board, turn, en_passant_target):
         return f"Мат! {winner} победили"
 
     return "Пат! Ничья"
+
+
 promotion_square = None
 promotion_options = ["queen", "rook", "bishop", "knight"]
 running = True
@@ -252,6 +260,8 @@ theme_buttons = [
 ]
 remaining_time = {"white": 0.0, "black": 0.0}
 last_tick = pygame.time.get_ticks()
+
+
 def format_time(seconds):
     total = max(0, ceil(seconds))
     minutes, seconds = divmod(total, 60)
@@ -261,6 +271,8 @@ def format_time(seconds):
         return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
 
     return f"{minutes:02d}:{seconds:02d}"
+
+
 board_flipped = False
 flip_font = pygame.font.SysFont("arial", 18)
 flip_button = pygame.Rect(0, 0, 130, 32)
@@ -270,6 +282,8 @@ restart_button.center = (
     screen.get_width() // 2,
     screen.get_height() // 2 + 85
 )
+
+
 def board_to_screen(row, column):
     if board_flipped:
         row = 7 - row
@@ -279,6 +293,8 @@ def board_to_screen(row, column):
         SIDE_MARGIN + column * CELL_SIZE,
         PANEL_WIDTH + row * CELL_SIZE
     )
+
+
 while running:
     now = pygame.time.get_ticks()
     elapsed = (now - last_tick) / 1000
@@ -440,8 +456,7 @@ while running:
                     last_tick = pygame.time.get_ticks()
                     current_screen = "game"
                 else:
-                    active_input = None   
-                
+                    active_input = None
 
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_BACKSPACE:
@@ -622,7 +637,7 @@ while running:
         )
         play_text = menu_font.render("Играть", True, (255, 255, 255))
         text_rect = play_text.get_rect(center=play_button.center)
-        screen.blit(play_text,text_rect)
+        screen.blit(play_text, text_rect)
     if current_screen == "settings":
         title = settings_title_font.render(
             "Настройки партии", True, (255, 255, 255)
@@ -862,7 +877,7 @@ while running:
                 else:
                     color = DARK_COLOR
 
-                pygame.draw.rect(screen,color, (
+                pygame.draw.rect(screen, color, (
                     column * CELL_SIZE + SIDE_MARGIN,
                     row * CELL_SIZE + PANEL_WIDTH,
                     CELL_SIZE,
@@ -880,9 +895,9 @@ while running:
                 bottomright=(
                     (column + 1) * CELL_SIZE + SIDE_MARGIN - 4,
                     WINDOW_SIZE + PANEL_WIDTH - 4
+                )
             )
-            )
-            screen.blit(letter,letter_rect)
+            screen.blit(letter, letter_rect)
 
     if current_screen == "game":
         for row in range(8):
@@ -910,9 +925,9 @@ while running:
             )
             screen.blit(label, label_rect)
             player_names = [
-            (black_name.strip() or "Чёрные", 25),
-            (white_name.strip() or "Белые", WINDOW_SIZE + PANEL_WIDTH + 25),
-        ]
+                (black_name.strip() or "Чёрные", 25),
+                (white_name.strip() or "Белые", WINDOW_SIZE + PANEL_WIDTH + 25),
+            ]
 
         for name, y in player_names:
             name_image = input_font.render(
@@ -923,7 +938,6 @@ while running:
         start_row, start_column = selected_square
         selected_piece = board[start_row][start_column]
 
-        
     if current_screen == "game" and selected_square is not None:
         row, column = selected_square
         x, y = board_to_screen(row, column)
